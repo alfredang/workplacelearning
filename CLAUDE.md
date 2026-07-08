@@ -16,7 +16,9 @@ python3 -m http.server 8080      # then open http://localhost:8080
 node publish-n8n-flow.mjs
 ```
 
-There are no tests, linters, or bundlers. Deployment is automatic: every push to `main` triggers `.github/workflows/deploy-pages.yml`, which uploads the repo root to GitHub Pages (served at the `CNAME` domain `workplacelearning.tertiaryinfotech.com`).
+There are no tests, linters, or bundlers.
+
+**Hosting / deployment — the production site runs on Coolify, NOT GitHub Pages.** The live domain `workplacelearning.tertiaryinfotech.com` resolves to a self-hosted Coolify server (`72.61.151.123`, served by `nginx`) that deploys the static files straight from this repo. Because it is served by a plain nginx static host, there is **no runtime/server process and no environment variables to configure on Coolify** — the webhook URL is hard-coded in `index.html` (`form.action`), and `.env` is used *only* by the local `publish-n8n-flow.mjs` tool (never by the site). To ship a change: commit and push to `main`, then let Coolify redeploy (confirm/trigger it in the Coolify dashboard — verify auto-deploy-on-push is wired, since the live site can otherwise lag the repo). The repo also contains `.github/workflows/deploy-pages.yml` (GitHub Pages) and a `CNAME` file, but the custom domain does **not** point at GitHub Pages' IPs — Pages is effectively vestigial; treat Coolify as the source of truth for what visitors see.
 
 ## Architecture
 
