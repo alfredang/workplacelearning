@@ -3,8 +3,8 @@
 # Workplace Learning
 
 [![Static HTML](https://img.shields.io/badge/Static-HTML%2FCSS%2FJS-0f5f55)](#tech-stack)
-[![n8n](https://img.shields.io/badge/Automation-n8n-d95d39)](#n8n-workflow)
-[![GitHub Pages](https://img.shields.io/badge/Deploy-GitHub%20Pages-222222)](#deployment)
+[![Node.js](https://img.shields.io/badge/Enquiry%20API-Node.js-3c873a)](#enquiry-endpoint)
+[![Coolify](https://img.shields.io/badge/Deploy-Coolify%20%28Docker%29-222222)](#deployment)
 [![License: MIT](https://img.shields.io/badge/License-MIT-d99a29.svg)](LICENSE)
 
 **LEA and NACE workplace learning project website for Singapore enterprises exploring AI transformation, job redesign, and grant-fit discovery.**
@@ -21,7 +21,7 @@
 
 Workplace Learning is a single-page lead generation website for LEA and NACE workplace learning enquiries. It explains workplace learning, AI transformation, job redesign, grant pathways, the consultation process, testimonials, and enquiry options in one static site.
 
-The enquiry form posts directly to a published n8n webhook, which formats the lead, scores it, stores it in an n8n Data Table, emails the enquiry to `angch@tertiaryinfotech.com`, and returns a JSON success response to the browser.
+The enquiry form posts to `/api/enquiry` on the same site. A small dependency-free Node server (`server.mjs`) validates and scores the lead, stores it, emails it to `angch@tertiaryinfotech.com`, and returns a JSON response to the browser.
 
 ## Features
 
@@ -32,19 +32,19 @@ The enquiry form posts directly to a published n8n webhook, which formats the le
 - Visual process timeline from discovery to project start
 - Lead magnet CTAs for a grant-fit checklist, AI/job redesign map, and eligibility snapshot
 - Testimonials and WhatsApp floating enquiry widget
-- Static enquiry form integrated with n8n, UTM/referrer capture, and consent tracking
-- Published n8n workflow with Data Table storage, formatted HTML email, and lead scoring
-- GitHub Pages workflow for static deployment
+- Enquiry form with UTM/referrer capture and consent tracking
+- Built-in enquiry endpoint: validation, honeypot, per-IP rate limit, lead scoring, formatted HTML email
+- Dockerfile for Coolify deployment
 
 ## Tech Stack
 
 | Layer | Technology |
 | --- | --- |
 | Frontend | HTML, CSS, JavaScript |
-| Automation | n8n webhook workflow |
-| Lead storage | n8n Data Table |
-| Email delivery | n8n Gmail node |
-| Hosting | GitHub Pages |
+| Enquiry endpoint | Node.js (`server.mjs`, no dependencies) |
+| Lead storage | `leads.jsonl` on a persistent volume |
+| Email delivery | Gmail API or Resend |
+| Hosting | Coolify (Dockerfile) |
 | SEO | Meta tags, canonical URL, sitemap, robots.txt, JSON-LD |
 
 ## Architecture
@@ -53,26 +53,19 @@ The enquiry form posts directly to a published n8n webhook, which formats the le
 Visitor
   |
   v
-Static GitHub Pages site
-  |-- index.html
-  |-- styles.css
-  |-- script.js
+server.mjs (Coolify, Docker)
+  |-- serves index.html, styles.css, script.js, assets/
   |
   v
-n8n production webhook
+POST /api/enquiry
+  |-- origin check, honeypot, validation, rate limit
+  |-- score lead, build styled email HTML
   |
   v
-Normalize Lead code node
-  |-- sanitize fields
-  |-- score lead
-  |-- generate styled email HTML
-  |-- map lead magnet + attribution fields
+data/leads.jsonl (persistent volume)
   |
   v
-n8n Data Table: Workplace Learning Leads
-  |
-  v
-Gmail node -> angch@tertiaryinfotech.com
+Gmail API or Resend -> angch@tertiaryinfotech.com (Reply-To: enquirer)
   |
   v
 JSON response to browser
@@ -90,75 +83,41 @@ workplacelearning/
 ├── robots.txt
 ├── sitemap.xml
 ├── screenshot.png
-├── Workplace Learning Enquiry Form.json
-├── publish-n8n-flow.mjs
+├── server.mjs
+├── Dockerfile
 ├── .env.example
 └── README.md
 ```
 
 ## Getting Started
 
-Serve the folder with any static file server:
+Run the site and the enquiry endpoint (Node 20 or later, nothing to install):
 
 ```bash
-python3 -m http.server 8080
+MAIL_DRY_RUN=true node server.mjs
 ```
 
-Then open:
+Then open `http://localhost:3000`. With `MAIL_DRY_RUN=true` the enquiry email is logged instead of sent.
 
-```text
-http://localhost:8080
-```
+## Enquiry Endpoint
 
-No Node dependencies are required for the website itself.
+`POST /api/enquiry` accepts the form as JSON and replies `{ ok, message }`.
 
-## n8n Workflow
+- Requires name, a valid email, company, project challenge and consent. Anything else gets a 422 and no email.
+- Hidden honeypot field, same-origin check and a limit of 5 enquiries per IP per 10 minutes.
+- Each accepted lead is appended to `DATA_DIR/leads.jsonl` and emailed to `LEAD_EMAIL_TO`.
+- `GET /healthz` shows which mail transport is active.
 
-The production webhook is:
-
-```text
-https://n8n.tertiarytraining.com/webhook/92d357d5-f6c9-4d80-9504-99b3fa5e86a4
-```
-
-The workflow file is:
-
-```text
-Workplace Learning Enquiry Form.json
-```
-
-The workflow stores structured leads in this n8n Data Table:
-
-```text
-Workplace Learning Leads
-```
-
-Stored fields include contact details, selected lead magnet, consent, UTM source/medium/campaign/term/content, referrer, page URL, lead score, lead status, and project challenge.
-
-To publish or update the n8n workflow, create `.env` from `.env.example`, add a valid n8n API key, and run:
-
-```bash
-node publish-n8n-flow.mjs
-```
-
-The local `.env` file is intentionally ignored by git.
+Configuration is by environment variable; see `.env.example`. Set either the Gmail API variables or `RESEND_API_KEY`.
 
 ## Deployment
 
-This repo includes a GitHub Actions workflow for GitHub Pages:
+The live site, `https://workplacelearning.tertiaryinfotech.com/`, runs on Coolify.
 
-> CI/CD webhook test commit: this line exists solely to trigger a deployment check.
-
-```text
-.github/workflows/deploy-pages.yml
-```
-
-On every push to `main`, GitHub Pages uploads the static site from the repository root.
-
-Expected Pages URL:
-
-```text
-https://workplacelearning.tertiaryinfotech.com/
-```
+1. Build pack: **Dockerfile**, port `3000`. A static (nginx) deployment cannot serve `/api/enquiry`.
+2. Environment variables: the mail settings from `.env.example`.
+3. Persistent storage: mount a volume at `/app/data` so `leads.jsonl` survives redeploys.
+4. Push to `main` and redeploy. Check `https://workplacelearning.tertiaryinfotech.com/healthz`.
 
 ## References
 

@@ -10,3 +10,4 @@ output/playwright/
 *.key
 credentials.json
 secrets.json
+data/

@@ -1,0 +1,10 @@
+.git
+.github
+.env
+.env.*
+.claude
+.agents
+.playwright-mcp
+data
+node_modules
+*.md
