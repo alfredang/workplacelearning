@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-A single-page static website (LEA/NACE workplace learning lead generation for Singapore enterprises) plus one small dependency-free Node server, `server.mjs`, that serves the pages and handles the enquiry form. The frontend is plain HTML/CSS/JS. There is no build step and no package.json. n8n is no longer used (removed 28 Dec 2026: its open webhook emailed every unvalidated hit, which flooded the inbox with junk leads and bounces).
+A single-page static website (LEA/NACE workplace learning lead generation for Singapore enterprises) plus one small dependency-free Node server, `server.mjs`, that serves the pages and handles the enquiry form. The frontend is plain HTML/CSS/JS. There is no build step and no package.json.
+
+**Temporary state (28 Dec 2026):** the live Coolify app is still on the static build pack, so `index.html` `form.action` points at the old n8n webhook (`https://n8n.tertiaryinfotech.com/webhook/92d357d5-...`) and `server.mjs` is not running in production. That webhook emails every unvalidated hit (junk leads and bounces). Once Coolify is switched to the Dockerfile build pack with mail variables set, change `form.action` back to `/api/enquiry` and deactivate the n8n workflow. The rest of this file describes that target setup.
 
 ## Commands
 
